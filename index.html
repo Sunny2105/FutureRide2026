@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Future Ride 2026</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Orbitron',Arial,sans-serif;}
+body{height:100vh;overflow:hidden;background:#05070f;color:#9ff;}
+canvas{position:fixed;inset:0;}
+
+/* INTRO */
+.intro{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;transition:opacity 2s ease;}
+.title{font-size:clamp(40px,10vw,90px);letter-spacing:6px;color:#00ffff;text-shadow:0 0 25px #00ffff;}
+.subtitle{margin-top:10px;letter-spacing:3px;color:#6cf;}
+
+/* IGNITION BUTTON */
+.ignition{margin-top:60px;width:140px;height:140px;border-radius:50%;border:2px solid #00ffff;display:flex;justify-content:center;align-items:center;color:#00ffff;letter-spacing:3px;cursor:pointer;text-shadow:0 0 15px #00ffff;box-shadow:0 0 25px rgba(0,255,255,.4);animation:pulse 2.5s infinite;}
+@keyframes pulse{50%{box-shadow:0 0 45px rgba(0,255,255,.8);transform:scale(1.05);}}
+
+/* HUD */
+.hud{position:fixed;inset:0;pointer-events:none;z-index:3;}
+.hud-top{position:absolute;top:15px;left:50%;transform:translateX(-50%);border:1px solid rgba(0,255,255,.4);padding:6px 20px;letter-spacing:3px;font-size:12px;}
+.hud-bottom{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);font-size:14px;opacity:.8;}
+
+/* PAGE 2 */
+.page2{position:absolute;inset:0;display:none;z-index:4;justify-content:center;align-items:center;flex-direction:column;text-align:center;padding:20px;}
+.page2 h1{font-size:clamp(28px,7vw,56px);color:#00ffff;text-shadow:0 0 25px #00ffff;}
+.wish{margin-top:25px;font-size:clamp(15px,4vw,18px);line-height:1.6;max-width:800px;text-shadow:0 0 10px #0ff;}
+
+/* COUNTDOWN NEON BUBBLE BOXES */
+.countdown{margin-top:30px;display:flex;gap:25px;justify-content:center;font-family:'Orbitron', monospace;z-index:5;}
+.time-box{background: rgba(0,255,255,0.1);border: 2px solid #0ff;border-radius:50%;width:90px;height:90px;display:flex;flex-direction:column;justify-content:center;align-items:center;box-shadow:0 0 20px #0ff,0 0 40px #0ff inset;transition: transform 0.3s ease;}
+.time-box span{font-size:clamp(20px,5vw,32px);color:#0ff;text-shadow:0 0 15px #0ff;}
+.time-box small{font-size:10px;letter-spacing:1px;color:#6cf;}
+</style>
+</head>
+
+<body>
+
+<canvas id="track"></canvas>
+
+<!-- HUD -->
+<div class="hud">
+  <div class="hud-top">MODE : FUTURE RIDE</div>
+  <div class="hud-bottom">ENGINE STATUS : READY</div>
+</div>
+
+<!-- INTRO -->
+<div class="intro" id="intro">
+  <div class="subtitle">SYSTEM READY</div>
+  <div class="title">2026</div>
+  <div class="subtitle">IGNITION SEQUENCE</div>
+  <div class="ignition" id="startBtn">START</div>
+</div>
+
+<!-- PAGE 2 -->
+<div class="page2" id="page2">
+  <h1>Welcome to 2026</h1>
+  <div class="wish" id="wish"></div>
+  <div class="countdown" id="countdown">
+    <div class="time-box"><span id="days">0</span><small>DAYS</small></div>
+    <div class="time-box"><span id="hours">0</span><small>HOURS</small></div>
+    <div class="time-box"><span id="minutes">0</span><small>MINUTES</small></div>
+    <div class="time-box"><span id="seconds">0</span><small>SECONDS</small></div>
+  </div>
+</div>
+
+<!-- AUDIO -->
+<audio id="engineSound" src="music.mp3" preload="auto"></audio>
+<audio id="exhaustSound" src="exhaust.mp3" preload="auto"></audio>
+
+<script>
+document.addEventListener("DOMContentLoaded",()=>{
+
+const canvas=document.getElementById("track");
+const ctx=canvas.getContext("2d");
+function resize(){canvas.width=innerWidth;canvas.height=innerHeight;}
+resize();window.addEventListener("resize",resize);
+
+/* ---------- NEON TRACKS ---------- */
+let lines=[]; let hue=180; const speed=0.45;
+for(let i=0;i<200;i++) lines.push({z:i});
+
+/* ---------- PARTICLES ---------- */
+let particles=[];
+function createParticle(){const angle=Math.random()*Math.PI*2;const speed=Math.random()*4+1;particles.push({x:canvas.width/2,y:canvas.height/2,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,alpha:1,size:Math.random()*3+1,color:`hsl(${Math.random()*360},100%,60%)`});}
+function updateParticles(){particles.forEach((p,index)=>{p.x+=p.vx;p.y+=p.vy;p.alpha-=0.01;if(p.alpha<=0)particles.splice(index,1);});}
+function drawParticles(){particles.forEach(p=>{ctx.fillStyle=`rgba(${hexToRgb(p.color)},${p.alpha})`;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill();});}
+
+/* ---------- NEON BUBBLES ---------- */
+let bubbles=[];
+function createBubble(){const size=Math.random()*15+10;bubbles.push({x:Math.random()*canvas.width,y:canvas.height+size,vy:-(Math.random()*1.5+0.5),size:size,color:`hsl(${Math.random()*360},100%,70%)`,alpha:Math.random()*0.5+0.3});}
+function updateBubbles(){bubbles.forEach((b,index)=>{b.y+=b.vy;b.alpha-=0.002;if(b.alpha<=0)bubbles.splice(index,1);});}
+function drawBubbles(){bubbles.forEach(b=>{ctx.fillStyle=`rgba(${hexToRgb(b.color)},${b.alpha})`;ctx.beginPath();ctx.arc(b.x,b.y,b.size,0,Math.PI*2);ctx.fill();});}
+
+/* ---------- HELPER ---------- */
+function hexToRgb(hsl){const temp=document.createElement("div");temp.style.color=hsl;document.body.appendChild(temp);const rgb=getComputedStyle(temp).color;document.body.removeChild(temp);const match=rgb.match(/\d+/g);return match ? `${match[0]},${match[1]},${match[2]}` : "255,255,255";}
+
+/* ---------- DRAW EVERYTHING ---------- */
+let started=false;
+function draw(){
+  ctx.fillStyle="rgba(5,7,15,0.25)";ctx.fillRect(0,0,canvas.width,canvas.height);
+  const center=canvas.width/2;
+  const horizon=canvas.height*0.45;
+  hue+=0.05;if(hue>360) hue=0;
+  lines.forEach(l=>{
+    const p=1/(l.z*0.03);
+    const y=horizon+p*canvas.height;
+    const w=p*canvas.width;
+    ctx.strokeStyle=`hsla(${hue},100%,60%,${1-l.z/200})`;
+    ctx.lineWidth=2;
+    ctx.beginPath();
+    ctx.moveTo(center-w/2,y);
+    ctx.lineTo(center+w/2,y);
+    ctx.stroke();
+    l.z-=speed;if(l.z<=0) l.z=200;
+  });
+  updateParticles(); drawParticles();
+  if(Math.random()<0.05) createBubble(); updateBubbles(); drawBubbles();
+  requestAnimationFrame(draw);
+}
+draw();
+
+/* ---------- START EXPERIENCE ---------- */
+document.getElementById("startBtn").onclick=()=>{
+  if(started) return; 
+  started=true;
+
+  const exhaust=document.getElementById("exhaustSound"); 
+  exhaust.currentTime=0; exhaust.play();
+  document.querySelector(".hud-bottom").innerText="ENGINE STATUS : IGNITION";
+
+  const particleInterval=setInterval(createParticle,15);
+  const intro=document.getElementById("intro");
+  const page2=document.getElementById("page2");
+
+  intro.style.opacity=0;
+
+  // After ignition, show page 2
+  setTimeout(()=>{
+    exhaust.pause(); exhaust.currentTime=0;
+    const audio=document.getElementById("engineSound"); audio.currentTime=0; audio.play();
+    document.querySelector(".hud-bottom").innerText="ENGINE STATUS : RUNNING";
+    intro.style.display="none"; page2.style.display="flex";
+    typeWish(); startCountdown();
+    clearInterval(particleInterval);
+  },2000); // shorter delay since no bike animation
+}
+
+/* ---------- TYPING EFFECT ---------- */
+const wish=document.getElementById("wish");
+const msg=["2026 begins with control.","Not speed — but balance.","Ride focused.","Ride steady.","The future responds","to calm power."];
+function typeWish(){let line=0,char=0;function t(){if(line>=msg.length)return;if(char<msg[line].length){wish.innerHTML+=`<span style="color:#0ff;">${msg[line][char]}</span>`;char++;setTimeout(t,50);}else{wish.innerHTML+="<br>";line++;char=0;setTimeout(t,400);}}t();}
+
+/* ---------- COUNTDOWN ---------- */
+function startCountdown(){
+  const end=new Date("Dec 31, 2026 23:59:59").getTime();
+  const daysEl=document.getElementById("days");
+  const hoursEl=document.getElementById("hours");
+  const minutesEl=document.getElementById("minutes");
+  const secondsEl=document.getElementById("seconds");
+  setInterval(()=>{
+    const d=end-Date.now();
+    const D=Math.floor(d/86400000);
+    const H=Math.floor(d/3600000)%24;
+    const M=Math.floor(d/60000)%60;
+    const S=Math.floor(d/1000)%60;
+    animateNumber(daysEl,D);animateNumber(hoursEl,H);animateNumber(minutesEl,M);animateNumber(secondsEl,S);
+  },1000);
+}
+function animateNumber(el,value){if(el.innerText!=value){el.style.transform="scale(1.4)";el.style.color="#0ff";setTimeout(()=>el.style.transform="scale(1)",200);}el.innerText=value;}
+});
+</script>
+</body>
+</html>
